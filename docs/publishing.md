@@ -86,6 +86,10 @@ Commands below are run in PowerShell from the repository's folder.
    `[DISPLAYED_VERSION:...]` (and the two `EARLIEST_COMPATIBLE` lines if old
    saves would not work with it), and set `[STEAM_CHANGELOG:...]`. Add an
    entry to `CHANGELOG.md`.
+   - No colons inside a text in `info.txt`: the game keeps only what comes
+     before the first one. (1.0.1's change note reads just "1.0.1" on Steam.)
+   - There is no `[STEAM_DESCRIPTION:...]` on purpose. With one, publishing
+     replaces the description on the item's page, which is edited there.
 2. Build and stage again: `tools\build-mod.ps1 -Stage`. It keeps the item's
    file id.
 3. Restart the game, Mods, **Publish**. Subscribers get the new version the

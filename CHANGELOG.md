@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.2 (2026-12-21)
+
+Fixes for moving around the map with the game's default key bindings:
+
+- `<` and `>` move one level per press. They moved two on the bare map, and
+  holding either down ran through the levels far too fast everywhere.
+- The arrows scroll the map again, and Shift+arrow scrolls it further. They
+  did nothing unless they had been added to the game's camera keys by hand.
+- The README says that digging and building need "Keyboard cursor enabled" in
+  the game's settings, as the Workshop page already did.
+
 ## 1.0.1 (2026-11-21)
 
 - The mod's author is shown as AliensOnMars, the Steam name, in the game's
