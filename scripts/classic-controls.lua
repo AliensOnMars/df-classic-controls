@@ -2163,11 +2163,6 @@ end
 -- lists, so those two codes never count as movement here.
 local LIST_KEYS_NOT_MOVES = utils.invert{'KEYBOARD_CURSOR_UP_Z', 'KEYBOARD_CURSOR_DOWN_Z'}
 
--- One physical key usually arrives as several movement codes at once (the
--- arrow keys are bound to both the camera and the keyboard cursor); the first
--- match is enough, so a press moves the cursor exactly once: 1 tile, or 10
--- with Shift, as it always was. < and > change level whatever they are bound
--- to, by the character typed.
 -- a letter, with or without Shift / Alt (but not Ctrl, which is DFHack's)
 local function letter_key_pressed(keys)
     for code in pairs(keys) do
@@ -2180,6 +2175,10 @@ local function letter_key_pressed(keys)
     return false
 end
 
+-- One physical key can arrive as several movement codes at once (a keymap may
+-- have the arrows on the camera as well as on the keyboard cursor); the first
+-- match is enough, so a press moves the cursor exactly once: 1 tile, or 10
+-- with Shift, as it always was.
 local function get_move(keys)
     -- Letters are commands here, never movement. Keymaps put the camera on
     -- letters (w a s d by default, Shift+w a s d and Shift+e c for the fast
@@ -2192,21 +2191,23 @@ local function get_move(keys)
             if dx then return dx, dy, dz end
         end
     end
-    local ch = keys._STRING
-    if ch == string.byte('<') then return 0, 0, 1 end
-    if ch == string.byte('>') then return 0, 0, -1 end
 end
 
 local function sign(n)
     return n > 0 and 1 or n < 0 and -1 or 0
 end
 
--- get_move, minus one artefact of real keyboards: if Shift is let go a moment
--- before the arrow key, the game reports the arrow a second time without
--- Shift. That stray single step straight after a 10-tile one is dropped.
+-- get_move, plus < and > by the character typed (see typed_level), and minus
+-- one artefact of real keyboards: if Shift is let go a moment before the
+-- arrow key, the game reports the arrow a second time without Shift. That
+-- stray single step straight after a 10-tile one is dropped.
 function ClassicKeysOverlay:take_move(keys)
     local dx, dy, dz = get_move(keys)
-    if not dx then return end
+    if not dx then
+        dz = self:typed_level(keys)
+        if dz then return 0, 0, dz end
+        return
+    end
     local now = dfhack.getTickCount()
     if math.abs(dx) > 1 or math.abs(dy) > 1 then
         self.last_fast_move = {at=now, sx=sign(dx), sy=sign(dy)}
@@ -2415,26 +2416,87 @@ function ClassicKeysOverlay:on_building_items_input(keys, bld)
     return false
 end
 
--- < and > ---------------------------------------------------------------------
-
--- Change level by the character typed. The cursor modes do this for their own
--- cursor (see get_move); this covers everywhere else, the bare map above all.
--- If the game itself reports a level key for the press, it is already
--- handling it and this stays out of the way.
-function ClassicKeysOverlay:on_level_keys(keys)
-    if keys.CURSOR_UP_Z or keys.CURSOR_DOWN_Z or keys.CURSOR_UP_Z_AUX or keys.CURSOR_DOWN_Z_AUX then
-        return false
-    end
-    local ch = keys._STRING
-    if ch == string.byte('<') then
-        self:feed('CURSOR_UP_Z')
-        return true
-    elseif ch == string.byte('>') then
-        self:feed('CURSOR_DOWN_Z')
-        return true
+-- the camera: < > and the arrows -----------------------------------------------
+do
+-- the player's keymap has this key on the camera: the game moves it by itself
+local function camera_key(keys)
+    for code in pairs(keys) do
+        if type(code) == 'string' and code:startswith('CURSOR_') then return true end
     end
     return false
 end
+
+-- < or > typed: 1 up, -1 down
+local function level_typed(keys)
+    local ch = keys._STRING
+    return ch == string.byte('<') and 1 or ch == string.byte('>') and -1 or nil
+end
+
+-- whether a < or > pressed at this time may still be down: while it is, the
+-- game repeats its level key at these intervals (ms, from its settings; the
+-- rest is slack for a fort that runs slowly)
+local function may_be_held(at)
+    local input = df.global.init.input
+    return at and dfhack.getTickCount() - at < math.max(input.hold_time, input.repeat_time) + 250
+end
+
+-- called with every key, before anything acts on it
+function ClassicKeysOverlay:note_level_key(keys)
+    local _, _, dz = get_move(keys)
+    if dz and dz ~= 0 and (level_typed(keys) or may_be_held(self.level_key_at)) then
+        self.level_key_at = dfhack.getTickCount()
+    end
+end
+
+-- < and > by the character typed, so that they work whether or not the game
+-- has them bound. Where it has (it does in its default keys) one press comes
+-- twice: as the level key with the character, then, if the game was left to
+-- act on that, as the character alone. Holding the key brings more
+-- characters alone, at the system's rate. The level key has done the work by
+-- then, so those count as 0; when they counted as presses < and > went two
+-- levels at a time.
+function ClassicKeysOverlay:typed_level(keys)
+    local dz = level_typed(keys)
+    if dz and may_be_held(self.level_key_at) then return 0 end
+    return dz
+end
+
+-- The cursor modes change level for their own cursor (see take_move); this
+-- covers everywhere else, the bare map above all.
+function ClassicKeysOverlay:on_level_keys(keys)
+    if camera_key(keys) then return false end
+    local dx, _, dz = get_move(keys)
+    if dx and dz == 0 then return false end -- an arrow
+    dz = dz or self:typed_level(keys)
+    if not dz then return false end
+    if dz ~= 0 then self:feed(dz > 0 and 'CURSOR_UP_Z' or 'CURSOR_DOWN_Z') end
+    return true
+end
+
+-- The arrows on the bare map (see on_map_input). The game's default keys have
+-- the camera on W A S D, which are commands here, and the arrows only on the
+-- keyboard cursor, which the game has no use for on the bare map; so nothing
+-- was left to scroll it with. An arrow is passed on as the camera key for its
+-- direction, and the game scrolls by the step chosen in its own settings.
+function ClassicKeysOverlay:on_scroll_keys(keys)
+    if camera_key(keys) then return false end
+    for _, fs in ipairs(current_focus()) do
+        -- (a window of the game's in front of the map may use the arrows)
+        if not fs:startswith('dwarfmode/Default') and not fs:startswith('dwarfmode/ViewSheets') then
+            return false
+        end
+    end
+    local dx, dy, dz = self:take_move(keys)
+    if not dx or dz ~= 0 then return false end
+    if dx ~= 0 or dy ~= 0 then
+        self:feed('CURSOR_'
+            .. (dy < 0 and 'UP' or dy > 0 and 'DOWN' or '')
+            .. (dx < 0 and 'LEFT' or dx > 0 and 'RIGHT' or '')
+            .. (math.max(math.abs(dx), math.abs(dy)) > 1 and '_FAST' or ''))
+    end
+    return true
+end
+end -- of the camera block
 
 -- build menu ---------------------------------------------------------------
 
@@ -9352,7 +9414,7 @@ end
 
 function ClassicKeysOverlay.root_lines()
     local lines, width = build_menu_lines(ROOT_MENU, 12)
-    lines[#lines + 1] = {hint('< >', 'level  '), hint('arrows', 'scroll (Shift: ten tiles)')}
+    lines[#lines + 1] = {hint('< >', 'level  '), hint('arrows', 'scroll (Shift: further)')}
     lines[#lines + 1] = {hint('Space', 'pause  '), hint('.', 'one step  '), hint('Esc', 'options')}
     lines[#lines + 1] = {hint('?', 'hide this list')}
     return lines, width
@@ -9386,6 +9448,7 @@ function ClassicKeysOverlay:on_map_input(keys)
         ClassicKeysOverlay.show_reports()
         return true
     end
+    if self:on_scroll_keys(keys) then return true end
     -- on the map - and = do nothing: levels are < and >, as they were
     return list_step(keys) ~= nil
 end
@@ -9558,6 +9621,7 @@ end -- of the designation overwrite block
 function ClassicKeysOverlay:onInput(keys)
     if self.simulating then return false end
     if key_log_enabled then log_keys(keys) end
+    self:note_level_key(keys)
     if keys._MOUSE_L or keys._MOUSE_R or keys._MOUSE_M then
         -- (a box started or finished with the mouse is not one we are following)
         self.des_corner = nil

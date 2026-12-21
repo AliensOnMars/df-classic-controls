@@ -65,8 +65,14 @@ For that:
 Check `stderr.log` after every test run. A handler that fails is caught in
 `onInput` and its key dropped, but until that was added a failing handler let
 the key through to the game's own hotkeys, and a test's next letters started
-a designation and created a work order. Each key press also arrives twice: once
-with its interface codes and once as the bare character (`_STRING` only).
+a designation and created a work order.
+
+A key that types a character arrives with its interface codes and the
+character (`_STRING`) together. If the overlay leaves it to the game, the game
+acts on the codes and then sends the character once more, alone, and a key
+held down adds more of those at the system's repeat rate. So a character
+alone can be the tail of a press that has already been dealt with; see
+`typed_level`.
 
 The key log shows every code the game reported for each press. Things it has
 shown on this install: an arrow arrives as both `CURSOR_UP` (camera) and
@@ -74,11 +80,32 @@ shown on this install: an arrow arrives as both `CURSOR_UP` (camera) and
 `KEYBOARD_CURSOR_UP_Z`; `=` is bound to nothing and arrives only as the typed
 character; Shift+W/A/S/D arrive with `CURSOR_*_FAST` and Shift+E/C with
 `CURSOR_*_Z_FAST` beside their `CUSTOM_SHIFT_*` code, which is why a letter
-press is never treated as movement (`get_move`); `<` and `>` likewise arrive only as characters, so the overlay
-changes level on the character and feeds the game `CURSOR_UP_Z` /
-`CURSOR_DOWN_Z` itself. A Shift sent by `sendkeys.ps1` is released by SDL straight after,
-so a shifted press is followed by a stray unshifted one; real keyboards do the
-same when Shift is let go first, and the overlay drops that stray step.
+press is never treated as movement (`get_move`). A Shift sent by
+`sendkeys.ps1` is released by SDL straight after, so a shifted press is
+followed by a stray unshifted one; real keyboards do the same when Shift is
+let go first, and the overlay drops that stray step.
+
+That keymap is not the one the game comes with. A new player's keys, as read
+from `data\init\interface.txt` and logged on Classic 53.17 and 53.18:
+
+- The camera is on `w` `a` `s` `d` only (Shift for the fast step). An arrow is
+  `KEYBOARD_CURSOR_UP` without `CURSOR_UP`, and the game ignores that while
+  no cursor is on the map. The overlay passes it on as the camera key
+  (`on_scroll_keys`).
+- `<` and `>` are the game's own level keys: they arrive as `CURSOR_UP_Z_AUX`
+  and `KEYBOARD_CURSOR_UP_Z_AUX` with the character. Where they are bound to
+  nothing the overlay goes by the character and feeds the game `CURSOR_UP_Z` /
+  `CURSOR_DOWN_Z` itself (`on_level_keys`).
+- "Keyboard cursor enabled" (`KEYBOARD_CURSOR` in `d_init.txt`) is off. Then
+  the game shows no cursor and takes no `Enter` in designations and building
+  placement. The overlay's own cursors (`k` `q` `t` `v`, stockpiles, zones)
+  work either way.
+
+Up to 1.0.1 the first two went unnoticed here: the arrows did nothing on a
+new player's bare map, and `<` `>` went two levels at a time. To try movement
+keys as a new player has them, close the game and move `prefs\interface.txt`
+out of the game's user folder (or its own folder in portable mode). Press `<`
+and `>` by hand: `sendkeys.ps1 "char:<"` posts the character without the key.
 
 A shifted letter sent by `sendkeys.ps1` often loses its Shift, so test those
 with `cc-dev/keys`, giving every code the real press carries, joined with

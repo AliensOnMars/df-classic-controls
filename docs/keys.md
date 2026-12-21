@@ -23,6 +23,10 @@ On the map (bare, or with a unit / building / item panel open):
 | `h` | Hauling: minecart routes, their stops, conditions and links, all on keys (below). The game has it on Shift+h, where "hot keys" takes the key instead |
 | `?` | Show or hide the main menu: the list of these top-level keys, in the old menu's order, over the corner of the map. It gives way to whatever is opened and comes back on the bare map. The choice is remembered between sessions (`dfhack-config\classic-controls.json`) |
 
+With no cursor on the map the arrows scroll it, and Shift+arrow scrolls it
+further. How far is up to the game: "Horizontal keyboard scroll tiles" and the
+settings after it, on the Game tab of its settings (10 and 20 to begin with).
+
 Everywhere a cursor is on the map (`k` / `q` / `v`, designations, building
 placement, stockpiles, zones):
 

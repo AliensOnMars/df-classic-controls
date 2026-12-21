@@ -34,6 +34,9 @@ throughout and can be mixed in freely.
 
 - Dwarf Fortress, the Steam release. Built and tested on **53.17**.
 - **DFHack 53.17-r1** (on Steam: the "DFHack" app).
+- In the game's settings, on the Game tab, **"Keyboard cursor enabled"** set to
+  Yes. The game comes with it off, and while it is off digging (`d`) and
+  building (`b`) show no cursor and `Enter` does nothing in them.
 - Tested with the premium graphics, in English, at interface grids from
   128x48 to 240x90. Classic ASCII graphics and other languages have not been
   tried.
@@ -81,7 +84,7 @@ A new fort, first steps:
 
 1. Embark as normal. When the map appears the game is paused; Space pauses
    and unpauses, as it always did.
-2. Look around: arrows scroll (Shift for ten), `<` `>` change level, `k`
+2. Look around: arrows scroll (Shift: further), `<` `>` change level, `k`
    gives a cursor that names what is on a tile.
 3. Dig: `d` opens the old designation menu (it starts on mine; `t` chop,
    `h` channel, `i` `u` `j` stairs...). Move the cursor, `Enter` on one
