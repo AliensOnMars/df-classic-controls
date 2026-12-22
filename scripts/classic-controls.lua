@@ -742,9 +742,22 @@ local function add_task_list_open()
     return viewed_building() and #mi.building.button > 0
 end
 
+-- When the game opens a sheet itself it fills it in on the spot, and from
+-- then on twice a second. The functions below open one by setting its fields,
+-- which skips the first of those: until the next was due, the new sheet used
+-- to be drawn with what the last one had left in it. Most of that was only
+-- wrong for a moment, but the noble positions are worded by looking up the
+-- creature's historical figure. Animals have none, the game does not check,
+-- and going from the expedition leader to a dog crashed it (up to 1.0.2).
+-- So the positions go at once, since the game may draw before it does
+-- anything else, and the rest is made due straight away.
 local function clear_sheet_lists()
     vs.viewing_unid:resize(0)
     vs.viewing_itid:resize(0)
+    vs.ent_vect:resize(0)
+    vs.ep_vect:resize(0)
+    vs.ep_vect_spouse:resize(0)
+    vs.last_tick_update = 0
 end
 
 local function set_sheet_pos(pos)
@@ -783,6 +796,13 @@ local function open_unit_sheet(unit)
     vs.viewing_bldid = -1
     set_sheet_pos(xyz2pos(dfhack.units.getPosition(unit)))
     vs.active_sub_tab = 0
+    -- The game clears these too when it opens a creature's sheet: the last
+    -- one's naming or expel panel, traits and quote are not this one's.
+    vs.unit_overview_customizing = false
+    vs.unit_overview_expelling = false
+    vs.trait_num = 0
+    vs.raw_current_thought = ''
+    vs.current_thought_width = 0
     vs.open = true
 end
 

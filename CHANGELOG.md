@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.3 (2026-12-22)
+
+- Fixed a crash, reported by a player: `v` on the expedition leader, then `v`
+  again (next). Going from anyone who holds a position (expedition leader,
+  mayor, militia commander and so on) to an animal could crash the game, with
+  the arrows in `v` and with `k` and `Enter` as well.
+- The next creature's panel no longer opens with the last one's quote, or with
+  its expel or naming box still up.
+
 ## 1.0.2 (2026-12-22)
 
 Fixes for moving around the map with the game's default key bindings:

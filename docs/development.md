@@ -124,6 +124,17 @@ How the new UI is driven:
 
 - Unit / building / item panels open by setting fields on
   `game.main_interface.view_sheets`; no mouse click is simulated.
+- The game fills a sheet in when it opens it, and again every half second
+  (`view_sheets.last_tick_update`). One opened by setting fields misses the
+  first of those and is drawn with the last sheet's contents for a moment, so
+  `clear_sheet_lists` empties the noble positions and makes the next filling
+  due at once. Up to 1.0.2 it did neither. The game words a position by the
+  creature's historical figure, animals have none, and `v` from the
+  expedition leader to a dog read through a null pointer.
+- The Linux build hides faults like that one: it compares its millisecond
+  clock with a copy cut to 32 bits, and so refills the sheet on every pass
+  instead of twice a second. Try anything about sheets on the Windows build,
+  which also runs under Wine.
 - Add-task entries are the game's own `main_interface.building.button`
   objects; choosing one calls its `press()`. The game gives them no hotkeys
   any more, so the 0.47.05 ones are attached by rule (`TASK_KEYS` in the
