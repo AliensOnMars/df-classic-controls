@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.2 (2026-12-21)
+## 1.0.2 (2026-12-22)
 
 Fixes for moving around the map with the game's default key bindings:
 
@@ -10,6 +10,13 @@ Fixes for moving around the map with the game's default key bindings:
   did nothing unless they had been added to the game's camera keys by hand.
 - The README says that digging and building need "Keyboard cursor enabled" in
   the game's settings, as the Workshop page already did.
+
+Also:
+
+- The Zones screen (`i`) shows its key list. It has been missing since 1.0.0,
+  and so has the list of every zone but a bedroom, dining hall, office or
+  tomb: an error drawing it also hid other DFHack overlays while the screen
+  was open. The keys themselves worked.
 
 ## 1.0.1 (2026-11-21)
 

@@ -67,6 +67,11 @@ Check `stderr.log` after every test run. A handler that fails is caught in
 the key through to the game's own hotkeys, and a test's next letters started
 a designation and created a work order.
 
+An error while drawing (`onRenderFrame`) is not caught. It is logged on every
+frame, and neither the key list nor the DFHack overlays after it are drawn,
+while `panel.visible` still says true: look at the screen or the log. That
+went unnoticed on the Zones screen up to 1.0.1.
+
 A key that types a character arrives with its interface codes and the
 character (`_STRING`) together. If the overlay leaves it to the game, the game
 acts on the codes and then sends the character once more, alone, and a key

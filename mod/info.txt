@@ -9,5 +9,5 @@
 [STEAM_TITLE:Classic Controls - 0.47-style keyboard play (Requires DFHack)]
 [STEAM_TAG:dfhack]
 [STEAM_TAG:interface]
-[STEAM_CHANGELOG:1.0.2 - With the game's default key bindings, the arrow keys now scroll the map, and < and > move one level per press instead of two.]
+[STEAM_CHANGELOG:1.0.2 - With the game's default key bindings, the arrow keys now scroll the map, and < and > move one level per press instead of two. The Zones screen now shows its key list.]
 [STEAM_FILE_ID:3842522768]

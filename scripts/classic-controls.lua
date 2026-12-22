@@ -7641,7 +7641,8 @@ end
 -- DFHack's preserve-rooms box stands beside a bedroom's, dining hall's,
 -- office's or tomb's panel ("Autoassign to holder of role"), and opens a
 -- list of roles below itself when the mouse is over it; the key list goes
--- under all of that. Returns the last row it may use, or nil.
+-- under all of that. Returns the last row it may use, or nil (never nothing
+-- at all, which tostring() does not take).
 local ROOM_BOX_ZONES = {'dwarfmode/Zone/Some/Bedroom', 'dwarfmode/Zone/Some/DiningHall',
                         'dwarfmode/Zone/Some/Office', 'dwarfmode/Zone/Some/Tomb'}
 function ClassicKeysOverlay.dfhack_room_box_bottom()
@@ -7649,7 +7650,7 @@ function ClassicKeysOverlay.dfhack_room_box_bottom()
     for _, focus in ipairs(ROOM_BOX_ZONES) do
         if focus_is(focus) then shown = true end
     end
-    if not shown then return end
+    if not shown then return nil end
     local ok, bottom = pcall(function()
         local entry = overlay.get_state().db['preserve-rooms.reserved']
         local widget = entry and entry.widget
