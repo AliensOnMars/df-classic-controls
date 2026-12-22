@@ -108,9 +108,12 @@ from `data\init\interface.txt` and logged on Classic 53.17 and 53.18:
 
 Up to 1.0.1 the first two went unnoticed here: the arrows did nothing on a
 new player's bare map, and `<` `>` went two levels at a time. To try movement
-keys as a new player has them, close the game and move `prefs\interface.txt`
-out of the game's user folder (or its own folder in portable mode). Press `<`
-and `>` by hand: `sendkeys.ps1 "char:<"` posts the character without the key.
+keys as a new player has them, close the game, keep a copy of
+`prefs\interface.txt` from the game's user folder, and put the game's
+`data\init\interface.txt` in its place. Taking the file away is not enough
+here: the game then reads an older `prefs\interface.txt` in its own folder.
+Press `<` and `>` by hand: `sendkeys.ps1 "char:<"` posts the character without
+the key.
 
 A shifted letter sent by `sendkeys.ps1` often loses its Shift, so test those
 with `cc-dev/keys`, giving every code the real press carries, joined with

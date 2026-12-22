@@ -62,7 +62,9 @@ Commands below are run in PowerShell from the repository's folder.
        powershell -ExecutionPolicy Bypass -File tools\dev-scripts.ps1 status
 
    It should end with "the running game is using:
-   ...\workshop\content\975370\<item id>\scripts_modinstalled\classic-controls.lua".
+   ...\workshop\content\975370\<item id>\scripts_modinstalled\classic-controls.lua",
+   or name the copy the game makes of the item when it starts,
+   `%APPDATA%\Bay 12 Games\Dwarf Fortress\mods\<item id> (<NUMERIC_VERSION>)`.
    The repository's `scripts` folder there means the working copy is still
    on; "not found" means Steam has not downloaded the item or DFHack is not
    running.
@@ -90,6 +92,7 @@ Commands below are run in PowerShell from the repository's folder.
      before the first one. (1.0.1's change note reads just "1.0.1" on Steam.)
    - There is no `[STEAM_DESCRIPTION:...]` on purpose. With one, publishing
      replaces the description on the item's page, which is edited there.
+     (1.0.2 went up without one, and the page kept its text.)
 2. Build and stage again: `tools\build-mod.ps1 -Stage`. It keeps the item's
    file id.
 3. Restart the game, Mods, **Publish**. Subscribers get the new version the
