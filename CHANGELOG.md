@@ -10,6 +10,9 @@
 - The add-task list closes as soon as a task is added, as in 0.47: two beds
   are `a` `b` `a` `b`, or `a` `b` `a` `Enter`. It also closes when the task
   is clicked in the game's own list beside it.
+- Dwarf Therapist: a memory layout for 53.18 (Steam, Windows), beside the one
+  for 53.17 in the mod's `therapist` folder, and a ready-to-run Therapist
+  v42.1.21 with both in place on the GitHub release.
 
 ## 1.0.3 (2026-12-22)
 

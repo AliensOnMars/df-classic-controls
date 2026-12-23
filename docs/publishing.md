@@ -72,8 +72,8 @@ Commands below are run in PowerShell from the repository's folder.
    - `?` on the map shows the main menu of keys; `d` opens the designation
      menu with its key list.
    - DFHack's launcher (the `` ` `` key) runs `classic-labors preview`.
-   - The item's folder has `therapist\v0.53.17-steam_win64.ini`, `docs\` and
-     the README.
+   - The item's folder has the Therapist layouts (`therapist\*.ini`), `docs\`
+     and the README.
    - Nothing about the mod at the end of the game's `errorlog.txt`.
 6. Switch your working copy back on and restart the game:
 

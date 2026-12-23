@@ -70,20 +70,22 @@ with it on.
 
 Dwarf Therapist (v42.1.21, the latest release when this was written) reads
 the game's memory and needs a "memory layout" file for each build of the
-game. It ships them up to 53.02, so against 53.17 it finds the game and then
-stops with "Unidentified Game Version". DFHack can write the missing file for
-whatever version is running, and with it Therapist connects and reads the
-fort (names, squads, labors, skills checked against the test fort).
+game. It ships them up to 53.02, so against 53.17 or 53.18 it finds the game
+and then stops with "Unidentified Game Version". DFHack can write the missing
+file for whatever version is running, and with it Therapist connects and
+reads the fort (names, squads, labors, skills checked against the test fort).
 
-This project ships that file for 53.17, three ways:
+This project ships that file for 53.17 and 53.18 (the Steam release on
+Windows), three ways:
 
-- **A ready-to-run Therapist**: `DwarfTherapist-v42.1.21-win64-df53.17.zip`
-  on the GitHub release is the official v42.1.21 with the layout already in
+- **A ready-to-run Therapist**: `DwarfTherapist-v42.1.21-win64-df53.18.zip`
+  on the GitHub release is the official v42.1.21 with both layouts already in
   place. Unpack it anywhere and run `DwarfTherapist.exe`.
-- **The layout alone**, for a Therapist you already have: the `therapist`
+- **The layouts alone**, for a Therapist you already have: the `therapist`
   folder (in the repository, and in the installed mod's folder) holds
-  `v0.53.17-steam_win64.ini`. Copy it into Therapist's
-  `data\memory_layouts\windows` folder, or from a copy of the repository run
+  `v0.53.17-steam_win64.ini` and `v0.53.18-steam_win64.ini`. Copy the one for
+  your game into Therapist's `data\memory_layouts\windows` folder, or for both
+  run, from a copy of the repository,
   `tools\update-therapist.ps1 -TherapistDir "<your Dwarf Therapist folder>" -Bundled`.
   The `therapist\README.md` there lists which game build each file is for.
 - **A fresh one** for a game build not covered yet: after each game update,
@@ -94,10 +96,10 @@ This project ships that file for 53.17, three ways:
 
   It runs DFHack's `devel/export-dt-ini` and moves the result into
   Therapist's `data\memory_layouts\windows` folder under the name Therapist
-  expects (`v0.53.17-steam_win64.ini`). Then start Therapist. `-GameDir` and
-  `-DfhackRun` point it at a game installed somewhere other than Steam's
-  default library. To ship it, add the file to `therapist\` and rebuild the
-  bundle with `tools\build-therapist-bundle.ps1`.
+  expects (`v0.53.18-steam_win64.ini` for 53.18). Then start Therapist.
+  `-GameDir` and `-DfhackRun` point it at a game installed somewhere other
+  than Steam's default library. To ship it, add the file to `therapist\` and
+  rebuild the bundle with `tools\build-therapist-bundle.ps1`.
 
 - The layout only says where things are. If a game update changes what a
   structure means, Therapist itself needs a new release; a column that looks
