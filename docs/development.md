@@ -135,6 +135,13 @@ How the new UI is driven:
   clock with a copy cut to 32 bits, and so refills the sheet on every pass
   instead of twice a second. Try anything about sheets on the Windows build,
   which also runs under Wine.
+- The Windows build in turn hides reads of things the game has just deleted:
+  they are normally still intact a moment later, while on Linux the memory
+  is overwritten at once. That is how adding a task went wrong at every
+  workshop on Linux up to 1.0.3 and at none on Windows. Try anything that
+  presses the game's buttons on the Linux build too. Under Wine,
+  `WINEDEBUG=warn+heap` overwrites deleted memory and shows such reads as
+  well.
 - Add-task entries are the game's own `main_interface.building.button`
   objects; choosing one calls its `press()`. The game gives them no hotkeys
   any more, so the 0.47.05 ones are attached by rule (`TASK_KEYS` in the
@@ -403,13 +410,17 @@ How the new UI is driven:
   restores that. Tested with real keys from a running and from a paused
   game on: designations, squads, zones, build, stockpiles, creatures,
   tasks, nobles, announcements, reports, `k`, `q` and `v`.
-- The add-task list presses the game's own buttons (`button:press()`). A
-  button that opens a submenu replaces `building.button` but, pressed this
-  way, leaves `building.filtered_button` (the list the game draws) pointing
-  at the old buttons, already freed: reading one's text crashes the game,
-  and so does the game's next redraw. `task_buttons()` spots that (an entry
-  of the filtered list that is not in `button`) and rebuilds the filtered
-  list. In a submenu the game's button is "Back", not "Cancel".
+- The add-task list presses the game's own buttons (`button:press()`). The
+  game then deletes the buttons it had: `building.button` is empty after a
+  task and holds the new ones after a submenu. Pressed this way it leaves
+  `building.filtered_button` (the list it draws) pointing at the old ones,
+  and reading one of those can crash the game, as can its next redraw.
+  `TaskPicker.press` therefore fills that list again from `button` without
+  looking at what is in it. Up to 1.0.3 the old entries were first compared
+  with the new ones; taking an entry out of the list in Lua is already a
+  read, since DFHack looks up its class. A task the game has no material for
+  is refused and leaves both lists as they were. In a submenu the game's
+  button is "Back", not "Cancel".
 - A DFHack list scrolls its selected row out of sight if it is selected
   before the list's first layout (`page_size` still 1): select afterwards.
 - The game does not expose a designation box's first corner (it is not in

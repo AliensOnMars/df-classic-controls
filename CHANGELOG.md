@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.4 (2026-12-23)
+
+- Fixed a crash, reported by a player, when adding a task to a workshop with
+  the keys: `q` on a mason's workshop, `a`, `b` (blocks). On Linux this
+  crashed the game at some workshops, and at all the others the task was
+  added but the list stayed on the screen, no longer working. On Windows it
+  did not show.
+- The add-task list closes as soon as a task is added, as in 0.47: two beds
+  are `a` `b` `a` `b`, or `a` `b` `a` `Enter`. It also closes when the task
+  is clicked in the game's own list beside it.
+
 ## 1.0.3 (2026-12-22)
 
 - Fixed a crash, reported by a player: `v` on the expedition leader, then `v`

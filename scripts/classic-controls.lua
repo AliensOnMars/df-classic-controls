@@ -1023,33 +1023,14 @@ local function task_hotkeys(bld, buttons)
     return by_idx
 end
 
--- filtered_button is the list in the order the game displays it, and the one
--- the game itself draws. A button that opens a submenu (press()) replaces
--- `button` but, pressed from here rather than by a click, leaves
--- filtered_button holding the buttons of the list before, which the game has
--- already freed: asking one of those for its text crashes the game, and so
--- does the game's own next redraw of the list. So a stale filtered list is
--- rebuilt from `button` on the spot, as a click would have left it.
+-- The game's task buttons, in the order it displays them. Once a task has been
+-- added `button` is empty, but filtered_button goes on pointing at the buttons
+-- the game has just deleted. Reading one of those, even to compare it, can
+-- crash the game (up to 1.0.3 it did, on Linux, with the first task added at a
+-- mason's), so filtered_button counts only while `button` holds something.
 local function task_buttons()
-    local all = mi.building.button
-    local filtered = mi.building.filtered_button
-    if #filtered == 0 then return all end
-    local live = {}
-    for i = 0, #all - 1 do
-        local _, addr = all[i]:sizeof()
-        live[addr] = true
-    end
-    local stale = #filtered > #all
-    for i = 0, #filtered - 1 do
-        local _, addr = filtered[i]:sizeof()
-        if not live[addr] then stale = true end
-    end
-    if not stale then return filtered end
-    filtered:resize(0)
-    for i = 0, #all - 1 do
-        filtered:insert('#', all[i])
-    end
-    return all
+    local all, filtered = mi.building.button, mi.building.filtered_button
+    return #all > 0 and #filtered > 0 and filtered or all
 end
 
 local TASK_KEY_W = 6
@@ -1150,21 +1131,49 @@ end
 function TaskPicker:onRenderFrame(dc, rect)
     TaskPicker.super.onRenderFrame(self, dc, rect)
     self:select_start()
+    -- the game's own list behind this one is gone: a task was clicked in it,
+    -- or a click on the map closed the workshop's panel
+    if not add_task_list_open() then self:dismiss() end
+end
+
+-- the buttons the game has now, by their place in memory and their text
+function TaskPicker.buttons_now()
+    local found = {}
+    for _, button in ipairs(mi.building.button) do
+        local _, addr = button:sizeof()
+        found[#found + 1] = ('%x %s'):format(addr, button_text(button))
+    end
+    return table.concat(found, '\n')
+end
+
+-- Press one of the game's task buttons: it queues the task or opens a submenu.
+-- Either way the game deletes the buttons it had. A click has it renew
+-- filtered_button for a submenu as well; pressed from here it does not, and
+-- its next redraw would crash on the old ones, so the list is filled again
+-- from `button`. Returns false if nothing came of it: the game does not take
+-- a task it has no material for.
+function TaskPicker.press(button)
+    local before = TaskPicker.buttons_now()
+    button:press()
+    if TaskPicker.buttons_now() == before then return false end
+    local all, filtered = mi.building.button, mi.building.filtered_button
+    filtered:resize(0)
+    for i = 0, #all - 1 do
+        filtered:insert('#', all[i])
+    end
+    return true
 end
 
 function TaskPicker:on_submit(_, choice)
     if not choice then return end
-    local button = task_buttons()[choice.button_idx]
-    if not button then
+    local buttons = task_buttons()
+    if choice.button_idx >= #buttons then
         self:dismiss()
         return
     end
-    -- press() runs the game's own handler: it queues the job, or swaps the
-    -- button list for a submenu (material / category selectors)
     local kind = workshop_kind(viewed_building()) or ''
+    if not TaskPicker.press(buttons[choice.button_idx]) then return end
     self.path[self.depth] = choice.label
-    button:press()
-    task_buttons()   -- (puts the game's own list right before it is drawn again)
     if #mi.building.button > 0 then
         self.depth = self.depth + 1
         self:refresh()
