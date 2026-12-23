@@ -59,9 +59,21 @@ if (Test-Path $layouts) {
     Copy-Item (Join-Path $layouts '*') $t
 }
 
+# Not with Compress-Archive: Windows PowerShell's puts "\" between folder and
+# file names, and some unpackers on Linux (7-Zip, for one) then make files
+# called "docs\keys.md" instead of folders.
 $zip = Join-Path $dist "$id-$version.zip"
 if (Test-Path $zip) { Remove-Item $zip }
-Compress-Archive -Path $out -DestinationPath $zip
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$archive = [System.IO.Compression.ZipFile]::Open($zip, 'Create')
+try {
+    foreach ($file in Get-ChildItem $out -Recurse -File) {
+        $name = $file.FullName.Substring($dist.Length + 1) -replace '\\', '/'
+        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $name)
+    }
+} finally {
+    $archive.Dispose()
+}
 "built   $out"
 "zipped  $zip ({0:N0} KB)" -f ((Get-Item $zip).Length / 1KB)
 if (Test-Path (Join-Path $out 'preview.png')) {
