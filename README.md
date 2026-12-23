@@ -25,21 +25,22 @@ While a fort is on screen it does three things:
 
 Where the new game has no equivalent of an old screen, the overlay supplies
 one of its own: the `r` combat reports list, the squad list on a creature's
-sheet, and classic per-dwarf labors (see
+sheet, and labors set per dwarf, with the old labor menu on `v` `p` `l` (see
 [docs/labors-and-therapist.md](docs/labors-and-therapist.md)). Anything other
 than the bare map pauses the game, as it used to. The mouse keeps working
 throughout and can be mixed in freely.
 
 ## Requirements
 
-- Dwarf Fortress, the Steam release. Built and tested on **53.17**.
-- **DFHack 53.17-r1** (on Steam: the "DFHack" app).
+- Dwarf Fortress, the Steam release. Tested on **53.17** and **53.18**.
+- **DFHack** for the same version, 53.17-r1 or 53.18-r1 (on Steam: the
+  "DFHack" app).
 - In the game's settings, on the Game tab, **"Keyboard cursor enabled"** set to
   Yes. The game comes with it off, and while it is off digging (`d`) and
   building (`b`) show no cursor and `Enter` does nothing in them.
 - Tested with the premium graphics, in English, at interface grids from
-  128x48 to 240x90. Classic ASCII graphics and other languages have not been
-  tried.
+  128x48 to 240x90, and in ASCII with the free Classic version. Other
+  languages have not been tried.
 
 A game update can move the buttons the overlay presses for you. If a key
 stops doing anything after an update, the mouse still works, and the overlay
@@ -101,8 +102,9 @@ A new fort, first steps:
    bedroom...), then two corners. A zone's panel has its own keys (`a`
    assign, `l` location).
 8. Dwarves: `u` lists them, `v` looks at the nearest one, and the info
-   window's Labor tab (`y`) has the work details. Inside the info window the
-   same letters switch tabs.
+   window's Labor tab (`y`) has the work details. For labors per dwarf, as
+   they used to be, press `c` there, and then `v` `p` `l` on a dwarf. Inside
+   the info window the same letters switch tabs.
 9. Nobles `n` (a manager and a bookkeeper early on), squads `s` (`C` creates
    one), hauling routes `h`, trade with `q` on the depot once a caravan is in.
 

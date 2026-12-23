@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.1.0 (2026-12-23)
+
+- The labor menu of 0.47 is back, as a player asked: `v` `p` `l` on a dwarf,
+  with the old groups, order and keys, and new beside each labor the dwarf's
+  skill. It works in forts with classic labors switched on (`y`, then `c`),
+  where it takes the place of the work details on a dwarf's Labor page. With
+  them off, `v` `p` `l` offers to switch them on.
+- Switching classic labors on can now leave everyone's labors as they are.
+  Until now it always handed out new ones by skill, which is still the other
+  choice.
+- Fixed: a dwarf that classic labors gave mining did not fetch a pick, and so
+  never dug. The same went for wood cutting and hunting.
+- Switching classic labors off gives everyone the labors of the work details
+  again at once, not only when a work detail is next changed.
+- `v` (next) goes on from a creature whose panel was opened from the creatures
+  list or with the mouse. It did nothing there, or went back to where the
+  cursor had last been.
+- `v` always opens on the page you last looked at. On a slow computer, or with
+  a high frame limit, it often came up on the overview.
+- `a` at a mason's or craftsdwarf's workshop works again after "Engrave
+  memorial slab" was chosen with nobody to commemorate. The game's own "Add
+  new task" gets stuck there, and took `a` with it.
+- In ASCII, `Tab` and pressing a page's key again reach the sub-pages of a
+  creature's panel. They did nothing there. The yellow arrow on its Labor page
+  is on the selected row, not on the line under it.
+- The key list says what `Enter` does on a creature's Labor page. On its
+  Workshops and Locations pages that is taking the dwarf off the workshop, or
+  out of the post, at once. Where nothing is assigned, the yellow arrow no
+  longer lands in the middle of the game's sentence.
+
 ## 1.0.4 (2026-12-23)
 
 - Fixed a crash, reported by a player, when adding a task to a workshop with

@@ -848,7 +848,9 @@ local function nearest_unit(pos, range)
         local ux, uy, uz = dfhack.units.getPosition(unit)
         if uz == pos.z and unit_is_visible(unit) then
             local d2 = (ux - pos.x) ^ 2 + (uy - pos.y) ^ 2
-            if d2 < best_d2 then
+            -- (of two on one tile the one that next_unit() has first, or v
+            -- would come to the other only after everyone else around)
+            if d2 < best_d2 or (best and d2 == best_d2 and unit.id < best.id) then
                 best, best_d2 = unit, d2
             end
         end
@@ -1285,6 +1287,13 @@ function ClassicKeysOverlay:init()
             subviews={
                 widgets.Label{view_id='body', frame={t=0, l=0}, text=''},
             },
+        },
+        -- the old labor menu; labor_menu(), further down, shows and places it
+        reqscript('classic-labors').LaborMenu{
+            view_id='labor_menu',
+            frame={t=0, l=0, w=59, h=22},
+            visible=false,
+            list_step=list_step,
         },
     }
 end
@@ -3448,29 +3457,36 @@ local function on_unit_page(page)
     return vs.active_sub_tab == page.tab and (not page.sub_field or vs[page.sub_field] == page.sub)
 end
 
--- where the unit panel's two rows of tabs and its row of sub-tabs are drawn
-local function unit_tab_bounds(y1, y2)
-    return {x1=gps.dimx - SHEET_COLS, x2=gps.dimx - MINIMAP_COLS, y1=y1, y2=y2}
+-- Where the unit panel's two rows of tabs are drawn, or the row of sub-tabs
+-- under them. A row of tabs is two lines high. With graphics all of it is two
+-- lines further down than in ASCII: the top of the panel is higher there.
+local function unit_tab_bounds(sub_tabs)
+    local top = dfhack.screen.inGraphicsMode() and 13 or 11
+    if sub_tabs then top = top + 4 end
+    return {x1=gps.dimx - SHEET_COLS, x2=gps.dimx - MINIMAP_COLS, y1=top, y2=top + (sub_tabs and 1 or 3)}
 end
-local UNIT_TAB_ROWS = {11, 16}
-local UNIT_SUBTAB_ROWS = {17, 19}
 
 -- Show a page of the unit panel. Tabs are switched by clicking their labels,
 -- not by setting the tab fields: the game only fills in most tabs (skills,
 -- health, relations, personality...) when it handles the click itself. A
--- sub-tab's label is only on screen once its tab has been drawn, so that
--- click follows a frame later.
-function ClassicKeysOverlay:goto_unit_page(page, tries_left)
-    tries_left = tries_left or 3
-    if not viewed_unit() then return end
+-- label can only be clicked once the game has drawn it, a sub-tab's after its
+-- tab. For a panel just opened that takes a few frames, more on a slow
+-- computer or with a high frame limit, so this keeps trying for half a second.
+function ClassicKeysOverlay:goto_unit_page(page, give_up)
+    if not give_up then
+        give_up = dfhack.getTickCount() + 500
+        self.page_due = {unit_id=vs.active_id, page=page, till=give_up}
+    end
+    -- closed, or another page asked for since
+    if not viewed_unit() or self.unit_page ~= page then return end
     local function retry()
-        if tries_left > 0 then
-            dfhack.timeout(1, 'frames', function() self:goto_unit_page(page, tries_left - 1) end)
+        if dfhack.getTickCount() < give_up then
+            dfhack.timeout(1, 'frames', function() self:goto_unit_page(page, give_up) end)
         end
     end
 
     if vs.active_sub_tab ~= page.tab then
-        if not click_label(page.label, unit_tab_bounds(UNIT_TAB_ROWS[1], UNIT_TAB_ROWS[2])) then
+        if not click_label(page.label, unit_tab_bounds()) then
             return retry()
         end
         vs.unit_overview_customizing = false
@@ -3478,7 +3494,7 @@ function ClassicKeysOverlay:goto_unit_page(page, tries_left)
         return
     end
     if page.sub_label and vs[page.sub_field] ~= page.sub then
-        if not click_label(page.sub_label, unit_tab_bounds(UNIT_SUBTAB_ROWS[1], UNIT_SUBTAB_ROWS[2])) then
+        if not click_label(page.sub_label, unit_tab_bounds(true)) then
             return retry()
         end
     end
@@ -3495,7 +3511,7 @@ end
 -- the text currently drawn in the body of a unit / building panel
 local function sheet_body_text()
     local chars = {}
-    for y = UNIT_SUBTAB_ROWS[2] + 1, gps.dimy - BOTTOM_ROWS - 2 do
+    for y = unit_tab_bounds(true).y2 + 1, gps.dimy - BOTTOM_ROWS - 2 do
         for x = gps.dimx - SHEET_COLS + 2, gps.dimx - MINIMAP_COLS - 4 do
             local tile = dfhack.screen.readTile(x, y)
             chars[#chars + 1] = string.char(tile and tile.ch or 0)
@@ -3533,16 +3549,28 @@ function ClassicKeysOverlay:check_scroll()
     end
 end
 
--- v again: the next creature near the cursor, nearest first
-function ClassicKeysOverlay:next_unit()
+-- v again: the next creature near the cursor, nearest first (with `wanted`,
+-- the next of those it says yes to)
+function ClassicKeysOverlay:next_unit(wanted)
+    -- how far a creature is from the cursor (squared), if that is near
+    local function distance(unit)
+        local ux, uy, uz = dfhack.units.getPosition(unit)
+        if not self.cursor or uz ~= self.cursor.z then return end
+        local d2 = (ux - self.cursor.x) ^ 2 + (uy - self.cursor.y) ^ 2
+        return d2 <= SNAP_RANGE ^ 2 and d2 or nil
+    end
+    -- (a panel opened with the mouse or from the list of creatures: go on from
+    -- where that creature is, not from where the cursor was last)
+    local shown = not self.mode and viewed_unit()
+    if shown and not distance(shown) then
+        local pos = xyz2pos(dfhack.units.getPosition(shown))
+        if dfhack.maps.isValidTilePos(pos) then self.cursor = pos end   -- (the dead have no position)
+    end
     local near = {}
     for _, unit in ipairs(df.global.world.units.active) do
-        local ux, uy, uz = dfhack.units.getPosition(unit)
-        if uz == self.cursor.z and unit_is_visible(unit) then
-            local d2 = (ux - self.cursor.x) ^ 2 + (uy - self.cursor.y) ^ 2
-            if d2 <= SNAP_RANGE ^ 2 then
-                near[#near + 1] = {unit=unit, d2=d2}
-            end
+        local d2 = distance(unit)
+        if d2 and unit_is_visible(unit) and (not wanted or wanted(unit)) then
+            near[#near + 1] = {unit=unit, d2=d2}
         end
     end
     if #near < 2 then return end
@@ -3566,8 +3594,10 @@ function ClassicKeysOverlay:show_unit(unit)
     self.target_id = unit.id
     local page = self.unit_page
     if page and page ~= UNIT_PAGE.overview then
+        local give_up = dfhack.getTickCount() + 500
+        self.page_due = {unit_id=unit.id, page=page, till=give_up}
         dfhack.timeout(1, 'frames', function()
-            if vs.active_id == unit.id then self:goto_unit_page(page) end
+            if vs.active_id == unit.id then self:goto_unit_page(page, give_up) end
         end)
     end
 end
@@ -3578,16 +3608,22 @@ local function can_slaughter(unit)
 end
 
 -- A creature's Labor page: four lists (work details, workshops, locations,
--- work animals), rows 3 apart, each row ending in a tick box 51 columns past
--- the "Work details" tab label. - = select a row and Enter ticks it. The
--- arrows are left alone: with v they move to the next creature.
+-- work animals), rows 3 apart. - = select a row and Enter clicks what the row
+-- ends in, 51 columns past the "Work details" tab label: a detail's tick box,
+-- the button that takes the dwarf off a workshop or out of a post (the row is
+-- then gone), or the one that gives or takes an animal. The arrows are left
+-- alone: with v they move to the next creature.
 function ClassicKeysOverlay:unit_labor_list()
     local x, y = find_screen_text('Work details', {x1=gps.dimx - SHEET_COLS - 2, y1=TOP_ROWS + 6})
     if not x then return end
-    -- every list starts 6 rows under the tabs (the work details have a line
-    -- about "only assigned tasks" in between)
-    local first = y + 6
-    return {x=x + 2, first=first, click_x=x + 51, top_x=x, tabs_row=y,
+    -- the first row of every list is 5 below the tabs (the work details have a
+    -- line about "only assigned tasks" in between)
+    local first = unit_tab_bounds(true).y2 + 5
+    -- (with nothing to list there is a sentence instead, if anything, and it
+    -- starts to the left of where the rows do)
+    local helpers, left = ClassicKeysOverlay.info_helpers, gps.dimx - SHEET_COLS + 2
+    local empty = not helpers.row_has_text(x + 2, first) or helpers.row_text_start(first, left, left) ~= nil
+    return {x=x + 2, first=first, click_x=x + 51, top_x=x, tabs_row=y, empty=empty,
             visible=math.max(1, (gps.dimy - 6 - first) // 3)}
 end
 
@@ -3612,7 +3648,7 @@ function ClassicKeysOverlay:on_unit_labor_input(keys)
     end
     if keys.SELECT then
         local row = list.first + 3 * (self.ul_idx or 0)
-        if has_text(list.x, row) then click_screen(list.click_x, row) end
+        if not list.empty and has_text(list.x, row) then click_screen(list.click_x, row) end
         return true
     elseif keys.CUSTOM_T and vs.unit_labor_active_tab == 0 then
         -- "will only do assigned tasks", the button above the work details
@@ -3622,15 +3658,43 @@ function ClassicKeysOverlay:on_unit_labor_input(keys)
     return false
 end
 
-function ClassicKeysOverlay:render_unit_labor_marker()
-    local list = self:unit_labor_list()
-    if not list then return end
+function ClassicKeysOverlay:render_unit_labor_marker(list)
     local helpers = ClassicKeysOverlay.info_helpers
     local idx = math.max(0, math.min(self.ul_idx or 0, list.visible - 1))
     while idx > 0 and not helpers.row_has_text(list.x, list.first + 3 * idx) do idx = idx - 1 end
     self.ul_idx = idx
     local start = helpers.row_text_start(list.first + 3 * idx, list.x, list.x + 30)
     if start then mark_row(start - 1, list.first + 3 * idx, 40) end
+end
+
+-- The old labor menu (LaborMenu in scripts/classic-labors.lua). While labors
+-- are set per dwarf it stands in for the list of work details on a dwarf's
+-- Labor page. This puts it up or takes it down, and returns it if it is up.
+-- It is up already while the sheet is on its way to that page (page_due), so
+-- that no key typed in between is lost.
+function ClassicKeysOverlay:labor_menu()
+    local menu = self.subviews.labor_menu
+    local unit = self.classic_labors_on and viewed_unit() or nil
+    local page, due = UNIT_PAGE.labor_details, self.page_due
+    if on_unit_page(page) then
+        self.page_due = nil
+    elseif not unit or not due or due.unit_id ~= unit.id or due.page ~= page or self.unit_page ~= page
+        or dfhack.getTickCount() > due.till
+    then
+        unit = nil
+    end
+    if vs.unit_overview_customizing or vs.unit_overview_expelling then unit = nil end
+    menu.visible = menu:show_unit(unit)
+    if not menu.visible then return end
+    -- inside the sheet's border, over the list: from under the line about "only
+    -- assigned tasks" to the lower edge
+    local left, top = gps.dimx - SHEET_COLS + 1, unit_tab_bounds(true).y2 + 4
+    local height = gps.dimy - BOTTOM_ROWS - top
+    if menu.frame.l ~= left or menu.frame.t ~= top or menu.frame.h ~= height then
+        menu.frame = {l=left, t=top, w=SHEET_COLS - MINIMAP_COLS - 1, h=height}
+        self:updateLayout()
+    end
+    return menu
 end
 
 -- where the expel panel's first choice is drawn
@@ -3694,6 +3758,8 @@ function ClassicKeysOverlay:on_unit_sheet_input(keys, unit)
         end
         return true
     end
+    local labor_menu = self:labor_menu()
+    if labor_menu and labor_menu:onInput(keys) then return true end
     if keys.LEAVESCREEN then return false end
 
     if keys.CUSTOM_SHIFT_E then
@@ -3708,10 +3774,8 @@ function ClassicKeysOverlay:on_unit_sheet_input(keys, unit)
     end
 
     if keys.CUSTOM_Y then
-        if vs.active_sub_tab ~= UNIT_PAGE.overview.tab then
-            self.unit_page = UNIT_PAGE.overview
-            self:goto_unit_page(UNIT_PAGE.overview)
-        end
+        self.unit_page = UNIT_PAGE.overview
+        if vs.active_sub_tab ~= UNIT_PAGE.overview.tab then self:goto_unit_page(UNIT_PAGE.overview) end
         vs.unit_overview_customizing = true
         return true
     end
@@ -3733,6 +3797,17 @@ function ClassicKeysOverlay:on_unit_sheet_input(keys, unit)
             self.unit_page = target
             self:goto_unit_page(target)
         end
+        return true
+    end
+
+    -- l for the labor menu, with labors still in the hands of the work details:
+    -- v, p, l used to open it, so say what it takes
+    if keys.CUSTOM_L and not labor_menu and on_unit_page(UNIT_PAGE.labor_details)
+        and reqscript('classic-labors').can_work(unit)
+    then
+        -- (they may have been switched on by command a moment ago)
+        self.classic_labors_on = reqscript('classic-labors').is_on()
+        if not self:labor_menu() then self:classic_labors_dialog() end
         return true
     end
 
@@ -3764,7 +3839,8 @@ function ClassicKeysOverlay:on_unit_sheet_input(keys, unit)
     end
 
     if keys.CUSTOM_V then
-        self:next_unit()
+        -- (from the labor menu, the next one that has labors)
+        self:next_unit(labor_menu and reqscript('classic-labors').can_work)
         return true
     elseif keys.CUSTOM_F then
         df.global.plotinfo.follow_unit = unit.id
@@ -3792,9 +3868,27 @@ function ClassicKeysOverlay:unit_lines(unit)
     end
     lines[#lines + 1] = {hint('g', 'general/skills  '), hint('i', 'inventory')}
     lines[#lines + 1] = {hint('p', 'labor  '), hint('w', 'wounds  '), hint('h', 'health  '), hint('d', 'describe')}
+    if on_unit_page(UNIT_PAGE.labor_details) and not self:labor_menu()
+        and reqscript('classic-labors').can_work(unit)
+    then
+        lines[#lines + 1] = {hint('l', 'the old labor menu')}
+    end
     lines[#lines + 1] = {hint('z', 'thoughts/personality  '), hint('r', 'relations')}
     lines[#lines + 1] = {hint('k', 'kills/military  '), hint('R', 'rooms')}
-    lines[#lines + 1] = {hint('v', 'next  '), hint('f', 'follow  '), hint('y', 'name  '), hint('+-', 'scroll')}
+    lines[#lines + 1] = {hint('v', 'next  '), hint('f', 'follow  '), hint('y', 'name  ')}
+    local line = lines[#lines]
+    if vs.active_sub_tab ~= UNIT_PAGE.labor_details.tab then
+        line[#line + 1] = hint('+-', 'scroll')
+    elseif self:labor_menu() then
+        line[#line + 1] = hint('+-', 'select')
+    else
+        local list = self:unit_labor_list()
+        if list and not list.empty then
+            local enter = ({[0]='tick', 'unassign', 'unassign'})[vs.unit_labor_active_tab]
+            line[#line + 1] = hint('+-', 'select')
+            lines[#lines + 1] = {hint('Enter', enter or 'assign / unassign')}
+        end
+    end
     lines[#lines + 1] = {hint('Tab', 'next sub-tab (Shift+Tab back)')}
     lines[#lines + 1] = {hint('S', 'squad  '), hint('E', 'expel / send away')}
     if can_slaughter(unit) then
@@ -3808,6 +3902,103 @@ function ClassicKeysOverlay:unit_lines(unit)
     lines[#lines + 1] = {hint('Esc', 'done')}
     return lines
 end
+
+-- Labors per dwarf or from the work details: c on the work details screen, and
+-- l on a dwarf's Labor page while the old menu is not to be had.
+do
+local LaborStart = defclass(nil, gui.ZScreen)
+LaborStart.ATTRS{
+    focus_path='classic-controls/labor-start',
+    on_choose=DEFAULT_NIL,
+}
+
+function LaborStart:init()
+    -- a heading, marked and yellow when it is the selected one, and what it does
+    local function choice(index, name, lines, keep)
+        local function selected() return self.subviews.list:getSelected() == index end
+        local text = {
+            {text=function() return selected() and string.char(16) or ' ' end, pen=COLOR_YELLOW}, ' ',
+            {text=name, pen=function() return selected() and COLOR_YELLOW or COLOR_WHITE end},
+        }
+        for _, line in ipairs(lines) do
+            text[#text + 1] = NEWLINE
+            text[#text + 1] = {text='    ' .. line, pen=COLOR_GREY}
+        end
+        return {text=text, keep=keep}
+    end
+    self:addviews{
+        widgets.Window{
+            frame={w=68, h=19},
+            frame_title='Classic labors',
+            subviews={
+                widgets.Label{frame={t=0, l=0}, text_pen=COLOR_WHITE, text={
+                    'Set the work details aside and give each dwarf its own labors,', NEWLINE,
+                    'as it used to be? The old labor menu is then v, p, l on a dwarf.',
+                }},
+                widgets.List{
+                    view_id='list', frame={t=3, l=0, r=0, h=10}, row_height=5,
+                    on_submit=function(_, picked)
+                        self:dismiss()
+                        self.on_choose(picked.keep)
+                    end,
+                },
+                widgets.Label{frame={b=0, l=0}, text={
+                    {text='- =', pen=COLOR_LIGHTGREEN}, ': select  ',
+                    {text='Enter', pen=COLOR_LIGHTGREEN}, ': choose  ',
+                    {text='Esc', pen=COLOR_LIGHTGREEN}, ': leave it as it is',
+                }},
+            },
+        },
+    }
+    self.subviews.list:setChoices{
+        choice(1, 'Start from skills', {
+            'Each dwarf gets the skilled labors it is at least a novice',
+            'in, and all the work that needs no skill: hauling, cleaning,',
+            'building. A labor nobody is a novice at ends up with nobody.',
+        }),
+        choice(2, 'Start from what they do now', {
+            "Nobody's labors change.",
+        }, true),
+    }
+end
+
+function LaborStart:onInput(keys)
+    local step = list_step(keys)
+    if step then
+        self.subviews.list:moveCursor(step)
+        return true
+    end
+    return LaborStart.super.onInput(self, keys)
+end
+
+function ClassicKeysOverlay:classic_labors_dialog()
+    local labors = reqscript('classic-labors')
+    if labors.automation_running() then
+        dialogs.showMessage('Classic labors',
+            "DFHack's labor automation is running (M on the work details\n"
+            .. 'screen, y). Switch that off first: the two cannot both set labors.')
+    elseif labors.is_on() then
+        dialogs.showYesNoPrompt('Classic labors',
+            'Hand labors back to the work details?\n\n'
+            .. 'Everyone has the labors the details give them again,\n'
+            .. 'at once. What you set for each dwarf is not kept.',
+            COLOR_WHITE, function()
+                labors.switch_off()
+                self.classic_labors_on = false
+            end)
+    else
+        LaborStart{on_choose=function(keep)
+            local dwarves, changes, empty = labors.switch_on(keep)
+            self.classic_labors_on = true
+            if keep then return end
+            dialogs.showMessage('Classic labors',
+                ('%d labor settings changed on %d dwarves.\n%d skilled labors now have nobody.')
+                    :format(changes, dwarves, #empty))
+        end}:show()
+    end
+end
+
+end -- of the classic labors block
 
 -- squads (the old s menu) ------------------------------------------------------
 
@@ -7195,35 +7386,7 @@ function ClassicKeysOverlay:on_widget_list_input(keys)
             -- labors per dwarf, as they used to be (scripts/classic-labors.lua).
             -- (M on this page is DFHack's own "Labor automation" switch; L is
             -- the Objects tab.)
-            local labors = reqscript('classic-labors')
-            if labors.automation_running() then
-                dialogs.showMessage('Classic labors',
-                    "DFHack's labor automation is running (M on this page).\n"
-                    .. 'Switch that off first: the two cannot both set labors.')
-            elseif labors.is_on() then
-                dialogs.showYesNoPrompt('Classic labors',
-                    'Hand labors back to the work details?\n\n'
-                    .. 'The game assigns them again the next time\na work detail is changed.',
-                    COLOR_WHITE, function()
-                        labors.switch_off()
-                        self.classic_labors_on = false
-                    end)
-            else
-                dialogs.showYesNoPrompt('Classic labors',
-                    'Set the work details aside and leave each dwarf\n'
-                    .. 'only the skilled labors it is at least a novice in?\n\n'
-                    .. 'Hauling, cleaning, building and the other work\n'
-                    .. 'that needs no skill is switched on for all.\n'
-                    .. 'A labor nobody is a novice at ends up with\n'
-                    .. 'nobody: give it to someone in Dwarf Therapist.',
-                    COLOR_WHITE, function()
-                        local dwarves, changes, empty = labors.switch_on()
-                        self.classic_labors_on = true
-                        dialogs.showMessage('Classic labors',
-                            ('%d labor settings changed on %d dwarves.\n%d skilled labors now have nobody.')
-                                :format(changes, dwarves, #empty))
-                    end)
-            end
+            self:classic_labors_dialog()
             return true
         elseif keys.CUSTOM_E then
             -- the gear just past the detail's name box: its labors and icon
@@ -7368,8 +7531,8 @@ function ClassicKeysOverlay:widget_list_lines()
         lines[#lines + 1] = {hint('1 2 3', 'all/some/none')}
         lines[#lines + 1] = {hint('e', 'its labors')}
         if self.classic_labors_on then
-            lines[#lines + 1] = {{text='details set aside:', pen=COLOR_LIGHTRED}}
-            lines[#lines + 1] = {hint('c', 'labors per dwarf')}
+            lines[#lines + 1] = {{text='details set aside', pen=COLOR_LIGHTRED}}
+            lines[#lines + 1] = {hint('c', 'hand labors back')}
         else
             lines[#lines + 1] = {hint('c', 'classic labors')}
         end
@@ -9668,7 +9831,8 @@ function ClassicKeysOverlay:onInput(keys)
     if keys._MOUSE_L or keys._MOUSE_R or keys._MOUSE_M then
         -- (a box started or finished with the mouse is not one we are following)
         self.des_corner = nil
-        return false
+        local menu = self:labor_menu()
+        return menu and menu:onInput(keys) or false
     end
     -- the materials filter box is being typed in (the overlay framework
     -- already keeps us out of the game's other text fields)
@@ -10087,9 +10251,14 @@ function ClassicKeysOverlay:onRenderFrame(dc, rect)
     -- was, and after another save has been loaded it points at a building of
     -- that save, which fails every frame)
     local pile = bottom == BOTTOM.STOCKPILE and mi.stockpile.cur_bld or nil
+    local labor_menu = self:labor_menu()
+    local labor_list = not labor_menu and focus_has(focus, 'dwarfmode/ViewSheets/UNIT/Labor')
+        and self:unit_labor_list() or nil
     local key = table.concat({
         tostring(self.mode), tostring(want_panel and true), mi.main_designation_selected,
-        vs.active_id, bottom, tostring(self.build_menu), gps.dimx, gps.dimy,
+        vs.active_id, vs.active_sub_tab, vs.unit_labor_active_tab, tostring(labor_menu and true),
+        tostring(labor_list and labor_list.empty),
+        bottom, tostring(self.build_menu), gps.dimx, gps.dimy,
         tostring(self.sp_type and self.sp_type.label), tostring(self.sp_pending_id),
         mi.civzone.adding_new_type,
         (bottom == BOTTOM.STOCKPILE and pile) and pile.id or -1,
@@ -10130,7 +10299,7 @@ function ClassicKeysOverlay:onRenderFrame(dc, rect)
     end
 
     -- the selected row of a creature's Labor page
-    if focus_has(focus, 'dwarfmode/ViewSheets/UNIT/Labor') then self:render_unit_labor_marker() end
+    if labor_list and not labor_list.empty then self:render_unit_labor_marker(labor_list) end
     -- the selected choice of the expel panel
     if vs.open and vs.unit_overview_expelling and #vs.unit_overview_expel_dest_stid > 0 then
         local expel_x, _, confirm_y = self:expel_confirm()

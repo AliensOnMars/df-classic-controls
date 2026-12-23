@@ -20,13 +20,39 @@ Three ways to narrow it:
   re-assigning labors by skill and by what work is waiting; anything set by
   hand is overwritten while it runs.
 - Classic labors, in this project: labors per dwarf as they were in 0.47.05,
-  with a sensible start, then left alone for you to edit.
+  with the old labor menu (`v` `p` `l`) to set them.
 
-Classic labors (`c` on the Labor tab's work details page, or the command
-`classic-labors on` in DFHack's console):
+Classic labors are switched on with `c` on the Labor tab's work details page
+(`y`, `c`), or by pressing `l` once more on a dwarf's work details (`v` `p`
+`l`). The work details are set aside (the same switch as Therapist's "Allow
+labor changes"), and you choose what everyone starts with:
 
-- The work details are set aside (the same switch as Therapist's "Allow
-  labor changes") and each adult is given exactly two things.
+- **What they do now**: nobody's labors change. This is the one for a fort
+  whose work details already are as you want them, down to one detail for
+  every labor. The command is `classic-labors keep`.
+- **Their skills**: each adult is given exactly two things, below. The
+  command is `classic-labors on`.
+
+From then on each dwarf has its own labors:
+
+- `v` `p` `l` on a dwarf is the labor menu of 0.47.05, with its groups and
+  their labors in the old order. `Enter` opens a group or switches a labor,
+  `Shift+Enter` a whole group, `v` goes to the next dwarf with the menu still
+  open. The keys are in [keys.md](keys.md). New is the dwarf's skill beside
+  each labor. What differs from 0.47.05 is what the game itself has changed:
+  architecture and alchemy no longer exist, stone detailing has become stone
+  carving, stonecutting and stone engraving, and construction removal is not
+  a labor of its own any more.
+- Mining, wood cutting and hunting switch one another off, as before. The
+  dwarf puts one tool down and fetches the other by itself.
+- Your settings are kept in the fort's save. Editing a work detail does not
+  touch them. (Without classic labors one tick on any work detail gives every
+  dwarf in the fort its labors anew.)
+- Dwarf Therapist, where it knows the game's version, shows and changes the
+  same labors.
+
+What "their skills" gives:
+
 - The core labors, on for everyone because they need no skill: stone, wood,
   item, furniture, food, refuse, water, trade good and animal hauling,
   burial, push/haul vehicles, cleaning, lever operation, construction,
@@ -35,7 +61,7 @@ Classic labors (`c` on the Labor tab's work details page, or the command
   version of the game.)
 - Each skilled labor in which the dwarf is at least a novice, and no other.
   A labor nobody in the fort is a novice at therefore ends up with nobody:
-  the command lists those, and they are yours to hand out in Therapist. In a
+  the command lists those, and they are yours to hand out in the menu. In a
   new seven-dwarf fort that is most of them (50 of 65).
 - Mining, woodcutting and hunting need a tool and exclude one another, so a
   dwarf skilled in more than one gets the one it is best at. Hunting goes by
@@ -43,28 +69,34 @@ Classic labors (`c` on the Labor tab's work details page, or the command
 - A dwarf holding a hospital post (chief medical dwarf, doctor,
   diagnostician, surgeon, bone doctor) keeps its medical labors as they are,
   skilled or not.
-- After that first pass a dwarf's labors are changed only by you (Dwarf
-  Therapist is the tool for it). A newcomer, or a child coming of age, gets
-  the same defaults once, on arrival.
-- `classic-labors preview` shows what switching on (or `apply`) would change,
-  labor by labor, without changing anything.
+
+And whichever start you chose:
+
+- A newcomer, or a child coming of age, gets these skill defaults once, on
+  arrival. After that its labors too are changed only by you.
+- `classic-labors preview` shows what starting from skills (or `apply`) would
+  change, labor by labor, without changing anything. `classic-labors apply`
+  gives everyone the skill defaults again.
 - The setting is kept in the fort's save, and the overlay puts the switch
   back each time the fort is loaded (the game forgets it), so Therapist's
   box does not need ticking every session.
-- `c` again (or `classic-labors off`) hands labors back to the work details;
-  the game re-assigns them the next time a work detail is edited.
-  `classic-labors apply` gives everyone the defaults again.
+- `c` again (or `classic-labors off`) hands labors back to the work details,
+  at once and for everyone. What you had set for each dwarf is then gone.
 - While it is on, the Labor tab's key list says "details set aside": ticking
   dwarves in work details has no effect then. It will not switch on while
   DFHack's labor automation is running, and stands aside if that is started.
 
-Tested: on the test fort an earlier, looser version of the rule held while
-the game ran and a simulated newcomer got the defaults. The rule above was
-applied to a seven-dwarf fort: every dwarf ended with the 18 core labors
-plus only its own skilled ones (the miners mining, the doctor the five
-medical labors, and so on). Not tested: a real migrant wave, the tool-labor
-tie-break (nobody there had two of the three skills), and loading a save
-with it on.
+Tested in 53.18, on the free version's Linux and Windows builds, with key
+presses: every group and labor of the menu, on a new fort of seven and on a
+fort of 80 with children, visitors and animals. Labors set by hand held
+through days of play, an edited work detail, a wave of ten migrants (each got
+the defaults once) and saving and loading. A dwarf given mining fetched a
+pick and dug; moved on to wood cutting it changed the pick for an axe and
+felled trees; one given hunting fetched a crossbow and a quiver, and put them
+down when it was switched off. Of two tool labors a dwarf is equally good at,
+"their skills" leaves on the one it had. A shorter round of the same on the
+Steam version, with its graphics, in a fort of 19: both starts, the menu with
+keys and mouse, a new miner taking a pick, and handing back.
 
 ## Dwarf Therapist
 

@@ -7,7 +7,7 @@ some notes are dated.
 ## Layout
 
 - `scripts/classic-controls.lua` - the overlay; key tables are at the top
-- `scripts/classic-labors.lua` - labors per dwarf with skill-based defaults (the `classic-labors` command)
+- `scripts/classic-labors.lua` - labors per dwarf, with the old labor menu and skill-based defaults (the `classic-labors` command)
 - `scripts/cc-dev/` - helpers for poking at the running game (below); not part of the mod
 - `mod/` - the mod's `info.txt` and Workshop preview image
 - `tools/build-mod.ps1` - assembles the mod folder and zip in `dist/`, and stages it for upload
@@ -475,7 +475,39 @@ How the new UI is driven:
   automation); the overlay's keys there must avoid it. The switch both use
   is `game.external_flag.automatic_professions_disabled`. With it clear the
   game does not continually re-apply work details either: labors set by hand
-  survived two game days, until a detail was edited.
+  survived two game days, until a detail was edited. One tick on any detail
+  then sets the labors of every dwarf anew. For a single dwarf, and at once,
+  `dfhack.units.setAutomaticProfessions(unit)` does the same.
+- A labor written into `unit.status.labors` counts at once, but a dwarf only
+  fetches or puts down a pick, an axe or a crossbow when the game goes through
+  its equipment: set `unit.uniform.pickup_flags.update` with it. Without that
+  a dwarf newly given mining did nothing for 25 days, with free picks in the
+  fort.
+- The labor menu (`LaborMenu` in `classic-labors.lua`) is a widget of the
+  overlay, drawn over the game's list of work details, not a window of its
+  own. `labor_menu()` in the overlay decides before each frame and each key
+  whether it is up and for whom, and it gets the keys first; everything it
+  does not take (`v`, the arrows, the other pages) works as on any page. For
+  some frames after `v` the game's sheet is on its first tab, since a tab can
+  only be clicked once it has been drawn; with `page_due` the menu counts as
+  up meanwhile, so that no key typed in between goes astray. Clicks on the
+  menu are swallowed: the game's tick boxes are still under it.
+- Two keys pressed within one frame reach a script as one set, so one of the
+  two is lost. It takes a machine that draws under about 15 frames a second
+  to see it (it is easily seen in tests that type fast).
+- In the game's default colors the two greys are nearly the same (192 and
+  160) and green is very bright, so the old way of telling labors on and off
+  by grey alone cannot be seen. The menu also says it in words.
+- On a creature's sheet everything from the tabs down is two lines lower with
+  graphics than in ASCII (`unit_tab_bounds`). The rows of tabs are two lines
+  high in both: lines 13 to 16 and, for the sub-tabs, 17 and 18 with
+  graphics, 11 to 14 and 15 and 16 in ASCII. Work details start 4 lines under
+  the sub-tabs and are three lines high, with the name in the middle one.
+- The rows of a creature's Workshops, Locations and Work animals pages look
+  the same and end in a red button that unassigns (for an animal nobody has, a
+  green one that assigns). A page with nothing to list has a sentence in the
+  place of the first name ("No dedicated workshop assignments"), which starts
+  2 columns inside the sheet, left of anything a real row draws as text.
 - Patch scripts must be written to a file, not passed through a shell
   heredoc: the heredoc halves backslashes, which turned `\\n` in a Lua
   string into a real line break twice.
@@ -587,7 +619,8 @@ Run to the end on the test save (kept here so the results are on record):
 - Tasks: `x` cancels a workshop job, `r` takes its worker off, `p` switches
   repeat.
 - A creature's sheet: `S` (joining and leaving a squad) and `E` (two dwarves
-  were expelled; "Send to" another holding was reached but not confirmed).
+  were expelled; "Send to" another holding was reached but not confirmed);
+  `Enter` on a workshop, a post in a location and a work animal (in ASCII).
 - A location's details: counts by arrow and by typing, the visiting rule,
   filling and emptying an occupation, on the tavern and the hospital.
 - Details of a workshop task and of work orders with one and with two
@@ -617,8 +650,6 @@ Untested, though written:
   (checked), and the box takes it when fed directly, but its role list was
   empty during the test (see the dev note on `overlay.rescan`).
 
-- A creature's sheet: assigning work animals and occupations use the same
-  `-` `=` and `Enter` as the work details, but no test dwarf had either.
 - The details window from a workshop's own work order tab, and the new-order
   list opened from there.
 - A temple's and a library's details (the tavern, hospital and guildhall
