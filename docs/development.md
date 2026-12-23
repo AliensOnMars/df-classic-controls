@@ -421,6 +421,13 @@ How the new UI is driven:
   read, since DFHack looks up its class. A task the game has no material for
   is refused and leaves both lists as they were. In a submenu the game's
   button is "Back", not "Cancel".
+- `building.category` says which submenu of the add-task list is open, NONE
+  for none; adding a task resets it. A submenu that comes up empty
+  ("Engrave memorial slab" with nobody to commemorate) closes the list but
+  leaves `category` set, and then "Add new task" gives no list at any
+  workshop with that submenu. That is the game's own fault, with the mouse
+  as well; `TaskPicker.leave_empty_menu` resets it after a press and before
+  `a` opens the list.
 - A DFHack list scrolls its selected row out of sight if it is selected
   before the list's first layout (`page_size` still 1): select afterwards.
 - The game does not expose a designation box's first corner (it is not in

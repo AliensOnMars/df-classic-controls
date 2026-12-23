@@ -1164,6 +1164,18 @@ function TaskPicker.press(button)
     return true
 end
 
+-- "Engrave memorial slab" opens an empty menu when there is nobody to
+-- commemorate. The game then shows the workshop's tasks again but still takes
+-- itself to be in that menu, so "Add new task" brings up no list, here or at a
+-- craftsdwarf's, until a task is added at another kind of workshop. (With its
+-- own list and the mouse, too.) Returns true if that was so, and ends it.
+function TaskPicker.leave_empty_menu()
+    local none = df.interface_category_building.NONE
+    if #mi.building.button > 0 or mi.building.category == none then return false end
+    mi.building.category = none
+    return true
+end
+
 function TaskPicker:on_submit(_, choice)
     if not choice then return end
     local buttons = task_buttons()
@@ -1178,7 +1190,7 @@ function TaskPicker:on_submit(_, choice)
         self.depth = self.depth + 1
         self:refresh()
     else
-        TaskPicker.memory[kind] = self.path
+        if not TaskPicker.leave_empty_menu() then TaskPicker.memory[kind] = self.path end
         self:dismiss()
     end
 end
@@ -2275,6 +2287,7 @@ end
 
 function ClassicKeysOverlay:open_task_picker(tries_left)
     tries_left = tries_left or 3
+    TaskPicker.leave_empty_menu()
     if not add_task_list_open() and not click_label('Add new task') then
         -- the button is found by reading the screen, so a panel opened this
         -- very frame has not been drawn yet; look again shortly
